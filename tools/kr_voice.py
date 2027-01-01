@@ -29,7 +29,7 @@ def jamo(s):
     for c in han(s): n=ord(c)-0xAC00; o+=chr(0x1100+n//588)+chr(0x1161+n%588//28)+(chr(0x11A7+n%28) if n%28 else '')
     return o
 def score(t,a): return difflib.SequenceMatcher(None,jamo(t),jamo(hear(a)),autojunk=False).ratio()
-def raw(t,steps=12):
+def raw(t,steps=8):
     g=so.GenerationConfig(); g.sid=SID; g.speed=1.0; g.num_steps=steps; g.extra={'lang':'ko'}
     a=tts().generate(t,g); return trim(np.array(a.samples,dtype=np.float32),a.sample_rate),a.sample_rate
 def trim(a,sr):
@@ -42,7 +42,7 @@ def spans(a,sr):
             if r>=6: o.append((r,(i-r)*h,i*h))
             r=0
     return o
-def line(L,steps=12,apart=False):
+def line(L,steps=8,apart=False):
     syl=[max(1,len(han(m))) for m in L]; seg=None; n=len(L)-1
     if not apart:
         a,sr=raw(', '.join(L)+'.',steps); p=sorted(sorted(spans(a,sr),reverse=True)[:n],key=lambda x:x[1])
@@ -61,7 +61,7 @@ def line(L,steps=12,apart=False):
 def synth(t):
     L=[x.strip() for x in t.split(',') if x.strip()]; best=None
     for k in range(4):
-        a=line(L,12 if k<2 else 20,apart=k in(1,3)); d=len(a)/SR-GAP*(len(L)-1); q=score(t,a)
+        a=line(L,8 if k<2 else 16,apart=k in(1,3)); d=len(a)/SR-GAP*(len(L)-1); q=score(t,a)
         if d<.06*len(han(t)): q-=.5
         if best is None or q>best[1]: best=(a,q)
         if q>=.85: break

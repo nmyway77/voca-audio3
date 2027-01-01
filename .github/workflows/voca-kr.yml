@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5]
+        shard: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -39,8 +39,22 @@ jobs:
       - name: 녹음
         env:
           SHARD: ${{ matrix.shard }}
-          SHARDS: 6
+          SHARDS: 4
         run: |
           git config user.name "voca-tts"
           git config user.email "voca-tts@users.noreply.github.com"
           python3 tools/voca_kr.py 2>&1 | grep -vE 'resampler|_sample_rate|^$|offline-stream'; exit ${PIPESTATUS[0]}
+  again:
+    needs: kr
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: 남은 요청이 있으면 다시 실행
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(gh api "repos/${{ github.repository }}/git/trees/main?recursive=1" -q '[.tree[]|select(.path|startswith("jobs_kr/"))|select(.type=="blob")]|length' || echo 0)
+          echo "남은 요청 $n"; if [ "$n" -gt 0 ] && [ "${{ github.run_number }}" -lt 40 ]; then gh workflow run voca-kr.yml -R ${{ github.repository }}; fi
