@@ -1,0 +1,46 @@
+name: 한국어 뜻 다시 녹음 (여자 1)
+on:
+  push:
+    paths: ['jobs_kr/*.json']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: voca-kr
+jobs:
+  kr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/
+            /jobs_kr/
+            /kr_check/
+            /audio/*.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/krvoice
+          key: krvoice-v1
+      - name: 프로그램 설치
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+          pip install -q 'sherpa-onnx==2.0.4' soundfile numpy librosa
+      - name: 녹음
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: 6
+        run: |
+          git config user.name "voca-tts"
+          git config user.email "voca-tts@users.noreply.github.com"
+          python3 tools/voca_kr.py 2>&1 | grep -vE 'resampler|_sample_rate|^$|offline-stream'; exit ${PIPESTATUS[0]}
