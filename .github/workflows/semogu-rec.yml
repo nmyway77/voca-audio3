@@ -1,0 +1,47 @@
+name: 세모구 구조도 녹음 (무료 — Kokoro 영어 · 여자 1 한국어)
+on:
+  push:
+    paths: ['jobs_sm/*.json']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: semogu-rec
+jobs:
+  rec:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/
+            /jobs_sm/
+            /audio/semogu/*.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/kokoro
+            ~/.cache/krvoice
+          key: semogu-rec-v1
+      - name: 프로그램 설치
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+          pip install -q 'onnxruntime>=1.29' 'kokoro-onnx>=0.6.1' 'sherpa-onnx==2.0.4' soundfile numpy librosa
+      - name: 녹음
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: 16
+        run: |
+          git config user.name "voca-tts"
+          git config user.email "voca-tts@users.noreply.github.com"
+          python3 tools/semogu_rec.py 2>&1 | grep -vE 'resampler|_sample_rate|^$|offline-stream'; exit ${PIPESTATUS[0]}
